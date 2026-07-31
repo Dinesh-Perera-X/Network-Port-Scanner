@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Local Network Port Scanner & Service Enumerator (Day 1)
+Local Network Port Scanner & Service Enumerator (Day 2)
 A defensive network administration tool to identify open TCP ports 
-and capture service banners on local network hosts.
+and capture service banners using multi-threading for speed.
 """
 
 import socket
 import argparse
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# Common port mapping fallback dictionary
 COMMON_SERVICES = {
     21: "FTP",
     22: "SSH",
@@ -29,7 +29,7 @@ COMMON_SERVICES = {
 def grab_banner(sock):
     """Attempt to read a service identification banner from an open socket."""
     try:
-        sock.settimeout(1.5)
+        sock.settimeout(1.0)
         banner = sock.recv(1024).decode("utf-8", errors="ignore").strip()
         return banner if banner else "No banner returned"
     except Exception:
@@ -56,7 +56,7 @@ def scan_port(target_ip, port, timeout=1.0):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Local Network Port Scanner & Service Enumerator"
+        description="Multi-Threaded Local Network Port Scanner"
     )
     parser.add_argument(
         "--target",
@@ -67,6 +67,12 @@ def main():
         "--ports",
         default="1-1024",
         help="Port range to scan formatted as START-END (default: 1-1024)"
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=50,
+        help="Number of concurrent worker threads (default: 50)"
     )
 
     args = parser.parse_args()
@@ -83,22 +89,41 @@ def main():
         print("[ERROR] Ports argument must be formatted as START-END (e.g., 1-100)")
         return
 
-    print("=" * 60)
-    print(f"[*] Starting Scan on Target: {target_ip}")
-    print(f"[*] Port Range: {start_port} - {end_port}")
-    print(f"[*] Scan Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print("=" * 60)
+    print("=" * 65)
+    print(f"[*] Target IP        : {target_ip}")
+    print(f"[*] Port Range       : {start_port} - {end_port}")
+    print(f"[*] Worker Threads   : {args.threads}")
+    print(f"[*] Scan Started at  : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print("=" * 65)
 
     open_ports = 0
-    for port in range(start_port, end_port + 1):
-        res = scan_port(target_ip, port)
-        if res:
-            open_ports += 1
-            print(f"[+] Port {res['port']:<5} | Status: {res['status']} | Service: {res['service']:<12} | Banner: {res['banner']}")
+    results = []
 
-    print("=" * 60)
+    # Execute port scans concurrently across a thread pool
+    with ThreadPoolExecutor(max_workers=args.threads) as executor:
+        futures = {
+            executor.submit(scan_port, target_ip, port): port
+            for port in range(start_port, end_port + 1)
+        }
+
+        for future in as_completed(futures):
+            res = future.result()
+            if res:
+                results.append(res)
+
+    # Sort open port results numerically
+    results.sort(key=lambda x: x["port"])
+
+    for res in results:
+        open_ports += 1
+        print(
+            f"[+] Port {res['port']:<5} | Status: {res['status']} | "
+            f"Service: {res['service']:<12} | Banner: {res['banner']}"
+        )
+
+    print("=" * 65)
     print(f"[*] Scan Complete. Found {open_ports} open port(s).")
-    print("=" * 60)
+    print("=" * 65)
 
 if __name__ == "__main__":
     main()
