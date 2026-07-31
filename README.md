@@ -7,3 +7,4 @@ A lightweight Python-based network diagnostic and audit tool designed to inspect
 ## 🚀 Features Implemented
 
 * **Day 1:** Implemented a single-threaded TCP socket connection engine with port-to-service mapping and basic banner grabbing capabilities.
+* **Day 2:** Upgraded performance using `concurrent.futures.ThreadPoolExecutor` for multi-threaded, high-speed concurrent port scanning.
