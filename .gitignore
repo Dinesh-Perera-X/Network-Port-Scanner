@@ -1,0 +1,7 @@
+# Ignore report outputs
+*.json
+*.csv
+
+# Python cache files
+__pycache__/
+*.pyc
